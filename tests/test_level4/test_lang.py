@@ -1,5 +1,6 @@
 """Test language selectors."""
 from .. import util
+import soupsieve as sv
 
 
 class TestLang(util.TestCase):
@@ -401,3 +402,38 @@ class TestLang(util.TestCase):
             [],
             flags=util.XHTML
         )
+
+    def test_lang_unclosed_string(self):
+        """Test unclosed quoted value fails for syntax error, not timeout error."""
+
+        import platform
+
+        selectors = (
+            'p:lang("' + ('x' * 300),
+            "p:lang('" + ('x' * 300)
+        )
+
+        if platform.system() == 'Windows':
+            for selector in selectors:
+                with self.assertRaises(sv.SelectorSyntaxError):
+                    sv.compile(selector)
+        else:
+            import signal
+
+            def timeout_handler(signum, frame):
+                raise TimeoutError
+
+            signal.signal(signal.SIGALRM, timeout_handler)
+            signal.alarm(3)
+
+            passed = False
+            try:
+                for selector in selectors:
+                    with self.assertRaises(sv.SelectorSyntaxError):
+                        sv.compile(selector)
+                passed = True
+            except TimeoutError:
+                pass
+            finally:
+                signal.alarm(0)
+            self.assertTrue(passed)
